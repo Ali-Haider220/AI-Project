@@ -1,16 +1,19 @@
 """The Platform API. Run it with:  uvicorn app.main:app --port 8000 --reload
-Interactive docs (try every endpoint in the browser): http://localhost:8000/docs"""
+Dashboard:        http://localhost:8000/
+Interactive docs: http://localhost:8000/docs"""
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from . import db, pipeline
 from .errors import PlatformError
 from .schemas import ApprovalRequest, LogEvent
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+DASHBOARD_FILE = Path(__file__).parent / "static" / "index.html"
 
 
 @asynccontextmanager
@@ -42,6 +45,12 @@ async def validation_error_handler(request, exc: RequestValidationError):
 @app.exception_handler(Exception)
 async def unexpected_error_handler(request, exc: Exception):
     return _error(500, "internal_error", "Something broke inside the Platform")
+
+
+# ---- dashboard ----
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(DASHBOARD_FILE)
 
 
 # ---- endpoints (contract section 8) ----
