@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI SOC Analyst</title>
+<style>
+  :root {
+    --bg:#f5f6f8; --card:#ffffff; --text:#1c2230; --muted:#677084; --line:#e2e5ec;
+    --accent:#2f5bea; --ok:#1f9d55; --bad:#d64545;
+    --low:#2f9e62; --medium:#c98a0a; --high:#e0701b; --critical:#d33a3a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151c; --card:#1b2029; --text:#e6e9f0; --muted:#97a0b3; --line:#2b3240; --accent:#6f8dff; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+           padding:14px 22px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; }
+  .right { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  input, select { font:inherit; padding:6px 9px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--text); }
+  .pill { font-size:12px; padding:3px 9px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .pill.up { color:var(--ok); border-color:var(--ok); }
+  .pill.down { color:var(--bad); border-color:var(--bad); }
+  main { max-width:1100px; margin:0 auto; padding:18px 22px 40px; }
+  .banner { font-size:13px; color:var(--muted); background:var(--card); border:1px solid var(--line);
+            border-left:4px solid var(--accent); border-radius:8px; padding:9px 13px; margin-bottom:16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:20px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .stat .n { font-size:26px; font-weight:700; }
+  .stat .l { font-size:12px; color:var(--muted); }
+  h2 { font-size:15px; margin:22px 0 10px; display:flex; justify-content:space-between; align-items:center; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-bottom:10px; }
+  .row { display:flex; gap:12px; align-items:center; padding:11px 14px; cursor:pointer; }
+  .row:hover { background:rgba(127,127,127,.06); }
+  .sev { font-size:11px; font-weight:700; text-transform:uppercase; color:#fff; padding:3px 8px; border-radius:6px; min-width:68px; text-align:center; }
+  .sev.low{background:var(--low)} .sev.medium{background:var(--medium)} .sev.high{background:var(--high)} .sev.critical{background:var(--critical)}
+  .grow { flex:1; min-width:0; }
+  .title { font-size:14px; font-weight:600; }
+  .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .badge { font-size:11px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .badge.approved{color:var(--ok);border-color:var(--ok)} .badge.rejected{color:var(--bad);border-color:var(--bad)}
+  .badge.pending_review{color:var(--medium);border-color:var(--medium)}
+  .detail { border-top:1px solid var(--line); padding:12px 14px 14px; font-size:13px; line-height:1.5; }
+  .detail h4 { margin:12px 0 4px; font-size:12px; text-transform:uppercase; color:var(--muted); letter-spacing:.04em; }
+  .chip { display:inline-block; font-size:12px; padding:2px 8px; margin:2px 4px 2px 0; border-radius:6px; background:rgba(127,127,127,.15); }
+  ul { margin:4px 0; padding-left:18px; }
+  .kv { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:2px 14px; font-size:12px; color:var(--muted); }
+  .action { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+            border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:6px 0; }
+  button { font:inherit; font-size:13px; padding:5px 12px; border-radius:7px; border:1px solid var(--line); cursor:pointer; background:var(--card); color:var(--text); }
+  button.yes { background:var(--ok); border-color:var(--ok); color:#fff; }
+  button.no { background:var(--bad); border-color:var(--bad); color:#fff; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); }
+  th { font-size:11px; text-transform:uppercase; color:var(--muted); }
+  .bar { height:7px; border-radius:4px; background:var(--line); overflow:hidden; min-width:70px; }
+  .bar > span { display:block; height:100%; background:var(--high); }
+  .empty { color:var(--muted); font-size:13px; padding:16px; text-align:center; }
+  .scroll { overflow-x:auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Security Operations Analyst</h1>
+  <div class="right">
+    <label class="sub">Your name <input id="who" placeholder="e.g. Ali" size="10"></label>
+    <span id="status" class="pill">connecting...</span>
+  </div>
+</header>
+
+<main>
+  <div class="banner">Recommended actions need a human decision. Approved actions are <b>simulated</b>: no real firewall or system is changed.</div>
+
+  <div class="stats">
+    <div class="stat"><div class="n" id="s-alerts">0</div><div class="l">Alerts</div></div>
+    <div class="stat"><div class="n" id="s-inc">0</div><div class="l">Incidents</div></div>
+    <div class="stat"><div class="n" id="s-pending">0</div><div class="l">Waiting for review</div></div>
+    <div class="stat"><div class="n" id="s-crit">0</div><div class="l">Critical / high</div></div>
+    <div class="stat"><div class="n" id="s-done">0</div><div class="l">Decided</div></div>
+  </div>
+
+  <h2>Incidents
+    <select id="filter">
+      <option value="all">All</option>
+      <option value="pending_review">Waiting for review</option>
+      <option value="approved">Approved</option>
+      <option value="rejected">Rejected</option>
+    </select>
+  </h2>
+  <div id="incidents"></div>
+
+  <h2>Latest alerts</h2>
+  <div class="card scroll"><table>
+    <thead><tr><th>Time (UTC)</th><th>Source IP</th><th>Type</th><th>Detected as</th><th>Score</th></tr></thead>
+    <tbody id="alerts"></tbody>
+  </table></div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const when = (t) => esc(String(t || "").replace("T", " ").replace("Z", ""));
+const label = (s) => esc(String(s || "").replace(/_/g, " "));
+
+const state = { alerts: [], incidents: [], details: {}, open: new Set() };
+
+// remember the reviewer's name between visits
+try { $("#who").value = localStorage.getItem("who") || ""; } catch (e) {}
+$("#who").addEventListener("input", () => { try { localStorage.setItem("who", $("#who").value); } catch (e) {} });
+$("#filter").addEventListener("change", render);
+
+async function api(path, options) {
+  const r = await fetch(path, options);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((body.error && body.error.message) || ("HTTP " + r.status));
+  return body;
+}
+
+async function refresh() {
+  try {
+    const [alerts, incidents] = await Promise.all([api("/alerts?limit=50"), api("/incidents?limit=100")]);
+    state.alerts = alerts;
+    state.incidents = incidents;
+    // keep the details of opened incidents fresh
+    await Promise.all([...state.open].map(async (id) => { state.details[id] = await api("/incidents/" + id); }));
+    $("#status").textContent = "live";
+    $("#status").className = "pill up";
+    render();
+  } catch (e) {
+    $("#status").textContent = "disconnected";
+    $("#status").className = "pill down";
+  }
+}
+
+function renderStats() {
+  const inc = state.incidents;
+  $("#s-alerts").textContent = state.alerts.length;
+  $("#s-inc").textContent = inc.length;
+  $("#s-pending").textContent = inc.filter((i) => i.status === "pending_review").length;
+  $("#s-crit").textContent = inc.filter((i) => i.severity === "critical" || i.severity === "high").length;
+  $("#s-done").textContent = inc.filter((i) => i.status === "approved" || i.status === "rejected").length;
+}
+
+function detailHtml(id) {
+  const d = state.details[id];
+  if (!d) return '<div class="detail">Loading...</div>';
+  const techniques = (d.mitre_techniques || []).map((t) => `<span class="chip">${esc(t.technique_id)} ${esc(t.name)}</span>`).join("");
+  const evidence = (d.evidence || []).map((e) => `<li><b>${esc(e.source)}:</b> ${esc(e.detail)}</li>`).join("");
+  const features = d.alert ? Object.entries(d.alert.features || {}).map(([k, v]) => `<div>${esc(k)}: <b>${esc(v)}</b></div>`).join("") : "";
+  const actions = (d.recommended_actions || []).map((a) => {
+    const dec = (d.decisions || []).find((x) => x.action_id === a.action_id);
+    const control = dec
+      ? `<span class="badge ${esc(dec.decision)}">${esc(dec.decision)} by ${esc(dec.decided_by)} (simulated)</span>`
+      : `<span><button class="yes" data-act="decide" data-inc="${esc(id)}" data-action="${esc(a.action_id)}" data-decision="approved">Approve</button>
+          <button class="no" data-act="decide" data-inc="${esc(id)}" data-action="${esc(a.action_id)}" data-decision="rejected">Reject</button></span>`;
+    return `<div class="action"><div><b>${label(a.action_type)}</b> on ${esc(a.target)}<div class="sub">${esc(a.description)}</div></div>${control}</div>`;
+  }).join("");
+  return `<div class="detail">
+    <div>${esc(d.explanation)}</div>
+    <h4>MITRE ATT&amp;CK</h4>${techniques || "none"}
+    <h4>Evidence</h4><ul>${evidence}</ul>
+    <h4>Alert details</h4><div class="kv">${features}</div>
+    <h4>Recommended actions</h4>${actions}
+    <div class="sub">Verdict: ${label(d.verdict)} &middot; confidence ${Math.round((d.confidence || 0) * 100)}% &middot; ${esc(d.incident_id)}</div>
+  </div>`;
+}
+
+function render() {
+  renderStats();
+  const f = $("#filter").value;
+  const list = state.incidents.filter((i) => f === "all" || i.status === f);
+  $("#incidents").innerHTML = list.length ? list.map((i) => `
+    <div class="card">
+      <div class="row" data-act="toggle" data-inc="${esc(i.incident_id)}">
+        <span class="sev ${esc(i.severity)}">${esc(i.severity)}</span>
+        <div class="grow"><div class="title">${esc(i.summary)}</div>
+          <div class="sub">${when(i.created_at)} UTC &middot; ${esc(i.incident_id)}</div></div>
+        <span class="badge ${esc(i.status)}">${label(i.status)}</span>
+      </div>
+      ${state.open.has(i.incident_id) ? detailHtml(i.incident_id) : ""}
+    </div>`).join("") : '<div class="card empty">No incidents yet. Run the simulator to create some.</div>';
+
+  $("#alerts").innerHTML = state.alerts.length ? state.alerts.slice(0, 15).map((a) => `
+    <tr><td>${when(a.created_at)}</td><td>${esc(a.source_ip)}</td><td>${label(a.event_type)}</td>
+    <td>${label(a.predicted_label)}</td>
+    <td><div class="bar"><span style="width:${Math.round(a.anomaly_score * 100)}%"></span></div></td></tr>`).join("")
+    : '<tr><td colspan="5" class="empty">No alerts yet.</td></tr>';
+}
+
+async function decide(incidentId, actionId, decision) {
+  const who = $("#who").value.trim();
+  if (!who) { alert("Please type your name in the top right first."); return; }
+  try {
+    await api("/incidents/" + incidentId + "/approval", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action_id: actionId, decision: decision, decided_by: who }),
+    });
+    await refresh();
+  } catch (e) { alert("Could not save the decision: " + e.message); }
+}
+
+document.addEventListener("click", async (ev) => {
+  const el = ev.target.closest("[data-act]");
+  if (!el) return;
+  if (el.dataset.act === "toggle") {
+    const id = el.dataset.inc;
+    if (state.open.has(id)) { state.open.delete(id); render(); return; }
+    state.open.add(id);
+    render();
+    try { state.details[id] = await api("/incidents/" + id); } catch (e) {}
+    render();
+  } else if (el.dataset.act === "decide") {
+    decide(el.dataset.inc, el.dataset.action, el.dataset.decision);
+  }
+});
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
